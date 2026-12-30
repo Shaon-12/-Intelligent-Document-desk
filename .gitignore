@@ -1,5 +1,31 @@
+# Secrets / local config
 .env
+.env.local
+
+# Data (runtime uploads, DB, evaluation dataset)
 data/
+real/
+*.db
+*.sqlite
+*.sqlite3
+
+# Python
 __pycache__/
 .pytest_cache/
+.venv/
+venv/
+*.pyc
+*.egg-info/
+
+# Node
 node_modules/
+frontend/dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs / temp
+*.log

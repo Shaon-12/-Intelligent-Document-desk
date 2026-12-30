@@ -1,4 +1,5 @@
 import os, time, tempfile
+import pytest
 os.environ["DATA_DIR"] = tempfile.mkdtemp(); os.environ.pop("LLM_BASE_URL",None); os.environ["EMBED"]="off"; os.environ.pop("API_KEY",None); os.environ["ALLOW_NO_AUTH"]="1"
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
@@ -107,8 +108,23 @@ def test_bangla_receipt():
     assert (r["document_type"], r["total"], r["currency"]) == ("receipt", 500, "BDT")
     assert core.validate(r) == []
 
+def bangla_font(size=44):
+    """A Bengali-capable font differs per OS; BANGLA_FONT env var can point at one."""
+    for p in (os.getenv("BANGLA_FONT"),
+              "/usr/share/fonts/truetype/lohit-bengali/Lohit-Bengali.ttf",
+              "/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf",
+              r"C:\Windows\Fonts\Nirmala.ttc",
+              r"C:\Windows\Fonts\nirmala.ttf",
+              r"C:\Windows\Fonts\kalpurush.ttf",
+              "/System/Library/Fonts/Supplemental/Bangla MN.ttf"):
+        if p and os.path.exists(p):
+            return ImageFont.truetype(p, size)
+    return None
+
 def test_bangla_ocr(tmp_path):
-    f = ImageFont.truetype("/usr/share/fonts/truetype/lohit-bengali/Lohit-Bengali.ttf", 44)
+    f = bangla_font()
+    if f is None:
+        pytest.skip("no Bengali font installed on this machine (set BANGLA_FONT to one)")
     im = Image.new("RGB",(900,300),"white")
     ImageDraw.Draw(im).multiline_text((40,40),"ক্যাশ মেমো\nমোট: ৫০০ টাকা",fill="black",font=f,spacing=30)
     im.save(tmp_path/"b.png")

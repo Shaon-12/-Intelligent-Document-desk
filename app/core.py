@@ -1,4 +1,4 @@
-import io, os, re, json, csv, time, unicodedata, base64, zipfile, zlib
+import io, os, re, json, csv, time, shutil, unicodedata, base64, zipfile, zlib
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
@@ -19,11 +19,35 @@ def deskew(g):
     best = max(np.arange(-6, 6.5, 0.5), key=score)
     return g.rotate(float(best), expand=True, fillcolor=255) if best else g
 
+def find_tesseract():
+    """Locate the tesseract binary on any OS; TESSERACT_CMD overrides."""
+    cmd = os.getenv("TESSERACT_CMD") or shutil.which("tesseract")
+    if cmd:
+        return cmd
+    for p in (r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+              r"C:\Program Files (x86)\Tesseract-OCR\tesseract.exe",
+              "/usr/bin/tesseract", "/opt/homebrew/bin/tesseract"):
+        if os.path.exists(p):
+            return p
+    return None
+
+def ensure_tesseract():
+    """Point pytesseract at the binary, or fail with an actionable message."""
+    cmd = find_tesseract()
+    if not cmd:
+        raise RuntimeError(
+            "Tesseract OCR is not installed. Install it (Windows: winget install UB-Mannheim.TesseractOCR, "
+            "Linux: sudo apt install tesseract-ocr tesseract-ocr-ben, macOS: brew install tesseract) "
+            "or set TESSERACT_CMD to the binary. See README.md.")
+    pytesseract.pytesseract.tesseract_cmd = cmd
+    return cmd
+
 _lang = None
 def language():
     global _lang
     if _lang is None:
-        _lang = os.getenv("OCR_LANG") or ("eng+ben" if "ben" in pytesseract.get_languages() else "eng")
+        ensure_tesseract()
+        _lang = os.getenv("OCR_LANG") or ("ben+eng" if "ben" in pytesseract.get_languages() else "eng")
     return _lang
 
 def read(img, psm):
@@ -37,6 +61,7 @@ def read(img, psm):
     return mean, "\n".join(" ".join(w) for w in lines.values()), sum(c for c in conf if c > 60)
 
 def ocr(img):
+    ensure_tesseract()
     g = ImageOps.autocontrast(ImageOps.grayscale(img), cutoff=1)
     try:  # fix sideways or upside-down scans
         o = pytesseract.image_to_osd(g, output_type=pytesseract.Output.DICT)
@@ -44,6 +69,9 @@ def ocr(img):
             g = g.rotate(-o["rotate"], expand=True, fillcolor=255)
     except pytesseract.TesseractError:
         pass
+    plain = read(g, 4)  # at original scale; upscaling/deskewing can degrade clean text
+    if plain[0] >= 65:
+        return plain[1]
     if g.width < 2000:
         g = g.resize((g.width*2, g.height*2), Image.LANCZOS)
     g = deskew(g)
