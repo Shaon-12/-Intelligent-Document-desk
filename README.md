@@ -1,7 +1,7 @@
 # Intelligent Document Desk
 
 [![CI](https://github.com/Shaon-12/-Intelligent-Document-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/Shaon-12/-Intelligent-Document-desk/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Python](https://img.shields.io/badge/python-3.12%2B-blue)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.170-green)
 ![React](https://img.shields.io/badge/React-18-61dafb)
 
@@ -33,7 +33,7 @@ include everything.
 
 ```bash
 git clone https://github.com/Shaon-12/-Intelligent-Document-desk.git
-cd -Intelligent-Document-desk
+cd -- -Intelligent-Document-desk
 cp .env.example .env          # then edit DB_PASSWORD and API_KEY
 docker compose up --build
 ```
@@ -48,7 +48,7 @@ docker compose run --rm worker python -m pytest
 
 ## Quick start — local (no Docker)
 
-Prerequisites: **Python 3.10+**, **Node 18+** (for the frontend build), and the
+Prerequisites: **Python 3.12+**, **Node 18+** (for the frontend build), and the
 **Tesseract OCR binary** (only needed for scanned images):
 
 | OS      | Command |
@@ -62,11 +62,11 @@ For Bangla OCR, install the `ben` language data (the Linux package above include
 
 ```bash
 git clone https://github.com/Shaon-12/-Intelligent-Document-desk.git
-cd -Intelligent-Document-desk
+cd -- -Intelligent-Document-desk
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-npm ci && npm run build        # builds the React UI into static/
+npm --prefix frontend ci && npm --prefix frontend run build   # builds the React UI into static/
 
 export API_KEY=choose-a-secret # Windows: $env:API_KEY="choose-a-secret"
 uvicorn app.main:app --reload
@@ -159,6 +159,41 @@ python -m pytest               # 34 tests: upload, OCR (incl. Bangla), validatio
                                # duplicates, search, cross-check, corrupt files, retry
 ```
 
+## Troubleshooting
+
+**`cd: -I: invalid option`** — the repository folder name starts with `-`, which
+shells read as a flag. Use `cd -- -Intelligent-Document-desk` (or
+`cd "./-Intelligent-Document-desk"`).
+
+**`npm error code EUSAGE` / `npm ci` says there is no lockfile** — you are in the
+repo root, but `package.json` lives in `frontend/`. Run
+`npm --prefix frontend ci && npm --prefix frontend run build`.
+
+**`docker compose up` fails: `required variable DB_PASSWORD is not set`** — copy
+the example config first: `cp .env.example .env`.
+
+**`docker: 'Docker Desktop' is not running`, or a WSL error** — Docker Desktop on
+Windows needs the WSL2 backend. Run `wsl.exe --install --no-distribution` in an
+**administrator** terminal, reboot, then start Docker Desktop. Verify with
+`wsl --status` and `docker version`.
+
+**Every upload fails with an authentication or model error** — `LLM_BASE_URL` is
+set but `LLM_API_KEY`/`LLM_MODEL` are not. All three are required together.
+Either fill in all three, or clear them to fall back to basic (regex) extraction.
+See `.env.example`.
+
+**`TesseractNotFoundError`, or OCR produces nothing** — install Tesseract (table
+above). If it is not on `PATH`, set `TESSERACT_CMD` to the full path of the
+binary.
+
+**Port 8000 is already in use** — stop the other process, or run on another port:
+`uvicorn app.main:app --port 8001`.
+
+**The header says "Basic mode"** — that is expected until you connect a provider.
+It is not an error: click **Connect AI** (or the gear icon), pick a provider,
+paste your key and press **Test & save**. Without a key the app still works, using
+the built-in regex extractor.
+
 ## Repository layout
 
 ```
@@ -166,7 +201,7 @@ app/            FastAPI app, extraction core, document-type taxonomy
 frontend/       React + Vite + Tailwind source (builds into static/)
 static/         Built UI assets served by FastAPI
 tests/          pytest suite
-docs/           Architecture diagrams (mermaid)
+docs/           Architecture diagrams, requirement status, test output, walkthrough script
 real/           Evaluation dataset (git-ignored; regenerate locally)
 evaluate.py     Evaluation harness        generate_eval_dataset.py  Dataset generator
 ```

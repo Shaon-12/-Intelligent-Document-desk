@@ -1,6 +1,8 @@
 import os, time, tempfile
 import pytest
+# Hermetic: never inherit server/stack config (compose sets these for the containers)
 os.environ["DATA_DIR"] = tempfile.mkdtemp(); os.environ.pop("LLM_BASE_URL",None); os.environ["EMBED"]="off"; os.environ.pop("API_KEY",None); os.environ["ALLOW_NO_AUTH"]="1"
+os.environ.pop("DATABASE_URL",None); os.environ.pop("REDIS_URL",None); os.environ.pop("LLM_API_KEY",None); os.environ.pop("LLM_MODEL",None)
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 import fitz, pandas as pd
@@ -110,15 +112,24 @@ def test_bangla_receipt():
 
 def bangla_font(size=44):
     """A Bengali-capable font differs per OS; BANGLA_FONT env var can point at one."""
-    for p in (os.getenv("BANGLA_FONT"),
+    import glob as _glob
+    cands = [os.getenv("BANGLA_FONT"),
               "/usr/share/fonts/truetype/lohit-bengali/Lohit-Bengali.ttf",
+              "/usr/share/fonts/truetype/lohit-beng/Lohit-Bengali.ttf",
               "/usr/share/fonts/truetype/noto/NotoSansBengali-Regular.ttf",
               r"C:\Windows\Fonts\Nirmala.ttc",
               r"C:\Windows\Fonts\nirmala.ttf",
               r"C:\Windows\Fonts\kalpurush.ttf",
-              "/System/Library/Fonts/Supplemental/Bangla MN.ttf"):
+              "/System/Library/Fonts/Supplemental/Bangla MN.ttf"]
+    for pat in ("/usr/share/fonts/**/*ohit*eng*", "/usr/share/fonts/**/*Beng*",
+                "/usr/share/fonts/**/*beng*"):
+        cands += _glob.glob(pat, recursive=True)
+    for p in cands:
         if p and os.path.exists(p):
-            return ImageFont.truetype(p, size)
+            try:
+                return ImageFont.truetype(p, size)
+            except OSError:
+                continue
     return None
 
 def test_bangla_ocr(tmp_path):
