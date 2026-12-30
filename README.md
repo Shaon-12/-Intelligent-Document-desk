@@ -25,6 +25,18 @@ them, flag duplicates and inconsistencies, and search by keyword or meaning.
 Architecture diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Prompt design: [PROMPTS.md](PROMPTS.md).
 
+## Screenshots
+
+**Dashboard** — upload queue with per-document status, plus the counts that
+matter at a glance:
+
+![Dashboard](docs/screenshots/01-dashboard.png)
+
+**Document view** — the source PDF beside the extracted fields, editable and
+ready to approve:
+
+![Document view with extracted details](docs/screenshots/02-document-detail.png)
+
 ## Quick start — Docker (recommended, any platform)
 
 Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/macOS)
