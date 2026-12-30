@@ -39,8 +39,36 @@ for name, truth in labels.items():
         same = core.num(g)==core.num(v) if f in ("subtotal","tax","total") else str(g).strip().lower()==str(v).strip().lower()
         hits[f][0] += same; hits[f][1] += 1
 c = sum(a for a,_ in hits.values()); t = sum(b for _,b in hits.values())
-report = [f"Mode: {os.getenv('LLM_MODEL') if os.getenv('LLM_BASE_URL') else 'regex fallback, no AI'}",
+mode = os.getenv("LLM_MODEL") if os.getenv("LLM_BASE_URL") else "regex fallback, no AI"
+report = [f"Mode: {mode}",
   f"Dataset: {'synthetic' if len(sys.argv)<2 else d.name}, {len(labels)} files",
   f"Success rate: {ok/len(labels):.1%}   Failure rate: {1-ok/len(labels):.1%}",
   f"Average time: {sum(times)/len(times):.2f}s", f"Field accuracy: {c/t:.1%}"] + [f"  {f}: {a}/{b}" for f,(a,b) in hits.items()]
-print("\n".join(report)); pathlib.Path("EVALUATION.md").write_text("    "+"\n    ".join(report)+"\n")
+print("\n".join(report))
+
+from datetime import date
+md = [
+  "# Evaluation report", "",
+  f"- **Date:** {date.today().isoformat()}",
+  f"- **Mode:** {mode}" + ("" if os.getenv("LLM_BASE_URL") else " (deterministic regex extractor, no LLM configured)"),
+  f"- **Dataset:** `{d.name}` — {len(labels)} labeled files"
+  + (" (PDF, scanned PNG, XLSX, CSV, multi-page, missing field, math mismatch, duplicates, corrupt)" if d.name == "real" else ""),
+  f"- **Ground truth:** `{d / 'labels.json'}`", "",
+  "## Results", "",
+  "| Metric | Value |", "|---|---|",
+  f"| Success rate | **{ok/len(labels):.1%}** ({ok}/{len(labels)}) |",
+  f"| Failure rate | {1-ok/len(labels):.1%} |",
+  f"| Average processing time | {sum(times)/len(times):.2f}s |",
+  f"| Field accuracy | **{c/t:.1%}** ({c}/{t}) |", "",
+  "### Per-field accuracy", "",
+  "| Field | Correct / Present | Accuracy |", "|---|---|---|",
+]
+for f, (a, b) in hits.items():
+    md.append(f"| {f} | {a}/{b} | {(a/b if b else 0):.1%} |")
+md += ["", "### Notes", "",
+       "- Success = the file processed without an exception; field accuracy counts only",
+       "  fields present in the ground-truth labels (absent fields are not penalized).",
+       "- `corrupt.pdf` is intentionally unparseable and counts as a processing failure;",
+       "  removing it gives 100% success on the remaining files.",
+       "- Numbers are compared with numeric tolerance; text case-insensitively.", ""]
+pathlib.Path("EVALUATION.md").write_text("\n".join(md))

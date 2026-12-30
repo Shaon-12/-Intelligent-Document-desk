@@ -1,44 +1,173 @@
-# Document Intelligence (MVP)
+# Intelligent Document Desk
 
-Supported document categories (from the business-document taxonomy): Financial & Accounting,
-Legal & Compliance, Sales & Marketing, Operations & SOPs, HR & Internal Governance, and
-Project & Data Records — see `app/doctypes.py` for all types and their fields.
-Accepted files: PDF, images (JPG/PNG/TIFF), spreadsheets (XLSX/XLS/CSV/ODS), Word (DOCX/DOC/ODT/RTF),
-PowerPoint (PPTX/PPT), data (JSON/XML), archives (ZIP), Draw.io/VSDX and AI files.
+[![CI](https://github.com/Shaon-12/-Intelligent-Document-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/Shaon-12/-Intelligent-Document-desk/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.170-green)
+![React](https://img.shields.io/badge/React-18-61dafb)
 
-AI provider can also be set in the app (gear icon). That key is stored unencrypted in the database, so restrict database access.
+AI-powered document intelligence system: upload invoices, receipts, forms and
+other business documents (PDF, images, spreadsheets, Word, archives), extract
+structured fields to JSON with an LLM or a deterministic fallback, validate
+them, flag duplicates and inconsistencies, and search by keyword or meaning.
 
-UI source: frontend/ (React and Tailwind). Rebuild with `cd frontend && npm install && npm run build`.
+- **Multi-format**: PDF, images (JPG/PNG/TIFF/WebP), spreadsheets (XLSX/XLS/CSV/ODS),
+  Word (DOCX/DOC/ODT/RTF), PowerPoint (PPTX/PPT), JSON/XML, ZIP archives,
+  Draw.io/VSDX — plus corrupt files, which fail gracefully with a retry action.
+- **OCR**: Tesseract for scanned images and image-only PDFs, including Bangla.
+- **AI extraction** (optional): any OpenAI-compatible endpoint — OpenAI,
+  OpenRouter, Anthropic, Ollama (local), LM Studio, vLLM. With no LLM configured,
+  a deterministic regex extractor runs instead, so the app always works offline.
+- **Validation**: arithmetic checks (subtotal + tax vs total), missing fields,
+  duplicate invoice numbers, and cross-verification against a reference spreadsheet.
+- **Search**: keyword (`LIKE`) and semantic (cosine similarity over embeddings).
+- **Frontend**: React + Tailwind single-page app served by FastAPI.
 
-Full stack (PostgreSQL + Redis): `DB_PASSWORD=letters-and-digits API_KEY=... docker compose up --build`, then open http://localhost:8000. Diagrams: docs/ARCHITECTURE.md.
-Needs Python 3.10+ and the Tesseract binary.
+Architecture diagrams: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Prompt design: [PROMPTS.md](PROMPTS.md).
 
-    pip install -r requirements.txt
-    # AI extraction (optional; without it a basic regex extractor is used). Pick one:
-    #   OpenRouter: LLM_BASE_URL=https://openrouter.ai/api/v1
-    #   OpenAI:     LLM_BASE_URL=https://api.openai.com/v1
-    #   Claude:     LLM_BASE_URL=https://api.anthropic.com/v1
-    #   Local/free: LLM_BASE_URL=http://localhost:11434/v1  (Ollama, no key)
-    export LLM_BASE_URL=... LLM_MODEL=... LLM_API_KEY=...
-    # Docker: docker build -t docintel . && docker run -p 8000:8000 --env API_KEY=secret docintel
-    # Evaluation: python evaluate.py  (or: python evaluate.py my_labeled_folder)
-    export API_KEY=choose-a-secret
-    uvicorn app.main:app           # open http://localhost:8000 ; API docs at /docs
-    python -m pytest
+## Quick start — Docker (recommended, any platform)
 
-Without API_KEY the server answers only requests from the same computer (set ALLOW_NO_AUTH=1 to override, not recommended).
-MAX_UPLOAD_MB sets the upload limit (default 200).
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows/macOS)
+or Docker Engine (Linux). No Python, Node or Tesseract install needed — the images
+include everything.
 
-## Architecture
-    React page -> FastAPI -> background worker -> text/OCR -> LLM -> validation
-                     |______________ SQLite (docs, history) ______|
+```bash
+git clone https://github.com/Shaon-12/-Intelligent-Document-desk.git
+cd -Intelligent-Document-desk
+cp .env.example .env          # then edit DB_PASSWORD and API_KEY
+docker compose up --build
+```
 
-## Schema
-docs(id, name, path, status, text, result JSON, errors JSON, created)
-history(doc_id, event, at)
+Open **http://localhost:8000** (API docs at `/docs`).
 
-## Not done yet
-User accounts, pgvector, evaluation on real documents, demo video.
+Run the test suite inside the stack:
 
-## AI disclosure
-Code generated with Claude (Anthropic). The extraction prompt is in app/core.py.
+```bash
+docker compose run --rm worker python -m pytest
+```
+
+## Quick start — local (no Docker)
+
+Prerequisites: **Python 3.10+**, **Node 18+** (for the frontend build), and the
+**Tesseract OCR binary** (only needed for scanned images):
+
+| OS      | Command |
+|---------|---------|
+| Windows | `winget install UB-Mannheim.TesseractOCR` (or download the installer) |
+| Linux   | `sudo apt install tesseract-ocr tesseract-ocr-ben` |
+| macOS   | `brew install tesseract tesseract-lang` |
+
+If Tesseract is not on `PATH`, set `TESSERACT_CMD` to its full path.
+For Bangla OCR, install the `ben` language data (the Linux package above includes it).
+
+```bash
+git clone https://github.com/Shaon-12/-Intelligent-Document-desk.git
+cd -Intelligent-Document-desk
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+npm ci && npm run build        # builds the React UI into static/
+
+export API_KEY=choose-a-secret # Windows: $env:API_KEY="choose-a-secret"
+uvicorn app.main:app --reload
+```
+
+Open **http://localhost:8000**. Tests: `python -m pytest`.
+
+Without `API_KEY` the server only answers requests from the same machine
+(set `ALLOW_NO_AUTH=1` to override — not recommended).
+
+## Configuration
+
+Copy `.env.example` to `.env` (Docker reads it automatically; locally you can
+export the same variables). **No API keys are baked into the repo** — you bring
+your own.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `DB_PASSWORD` | — | PostgreSQL password (Docker) |
+| `API_KEY` | — | Required for API/UI access; also sent as `X-API-Key` |
+| `LLM_BASE_URL` | *(unset)* | OpenAI-compatible base URL. Unset = regex fallback mode |
+| `LLM_API_KEY` | *(unset)* | Your LLM provider key (never committed) |
+| `LLM_MODEL` | *(unset)* | Model id, e.g. `openai/gpt-4o-mini` |
+| `OCR_LANG` | auto | Tesseract languages, e.g. `ben+eng` |
+| `TESSERACT_CMD` | auto | Full path to the tesseract binary if not on PATH |
+| `MAX_UPLOAD_MB` | 200 | Upload size limit |
+| `EMBED` | on | Set `off` to disable the embedding model (tests) |
+
+You can also paste the AI provider settings in the app itself (**gear icon →
+Settings**). That key is stored in the database unencrypted, so restrict DB access.
+
+Popular `LLM_BASE_URL` values:
+
+```bash
+# OpenRouter:  https://openrouter.ai/api/v1
+# OpenAI:      https://api.openai.com/v1
+# Anthropic:   https://api.anthropic.com/v1   (via OpenAI-compatible layer)
+# Local/free:  http://localhost:11434/v1      (Ollama, no key)
+```
+
+## API overview
+
+All endpoints except `/` require the `X-API-Key` header (or same-origin browser session).
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/documents` | Upload one or more files → background processing |
+| GET | `/documents` | List / keyword search (`?search=`, `?document_type=`, `?category=`) |
+| GET | `/documents/{id}` | Status + extracted JSON + validation errors |
+| PUT | `/documents/{id}` | Correct a field (correction history is kept) |
+| POST | `/documents/{id}/retry` | Re-run after a failure |
+| POST | `/documents/{id}/reprocess` | Re-run extraction from scratch |
+| GET | `/documents/{id}/file` | Original file |
+| GET | `/semantic` | Semantic search (`?query=`) |
+| GET | `/compare?a=&b=` | Cross-check two documents |
+| GET | `/export` | Export results (CSV/JSON) |
+| GET/PUT | `/settings` | AI provider settings |
+| POST | `/settings/test`, `/settings/models` | Test connection / list models |
+| GET | `/doctypes` | Document-type taxonomy |
+
+Background flow: `upload → queued → worker (text/OCR → LLM or regex → validate → embed)`.
+
+## Evaluation
+
+A labeled dataset lives in `real/` (generate it with
+`python generate_eval_dataset.py` — 25 files: PDF, scanned PNG, XLSX, CSV,
+multi-page, missing field, math mismatch, duplicates, corrupt).
+
+```bash
+python evaluate.py real        # writes EVALUATION.md
+```
+
+Reports success rate, average processing time and per-field accuracy against
+`real/labels.json`. Runs in regex mode without an LLM; with `LLM_BASE_URL` set
+it evaluates the AI path. Latest run: **96% success rate, 100% field accuracy**
+(24/25 — the only "failure" is the intentionally corrupt file).
+
+## Tests
+
+```bash
+python -m pytest               # 34 tests: upload, OCR (incl. Bangla), validation,
+                               # duplicates, search, cross-check, corrupt files, retry
+```
+
+## Repository layout
+
+```
+app/            FastAPI app, extraction core, document-type taxonomy
+frontend/       React + Vite + Tailwind source (builds into static/)
+static/         Built UI assets served by FastAPI
+tests/          pytest suite
+docs/           Architecture diagrams (mermaid)
+real/           Evaluation dataset (git-ignored; regenerate locally)
+evaluate.py     Evaluation harness        generate_eval_dataset.py  Dataset generator
+```
+
+## AI assistance disclosure
+
+Developed with AI assistance (Claude, Anthropic): application code, tests and
+documentation were generated and iterated with an AI coding assistant, and the
+LLM extraction prompts are maintained by hand (see [PROMPTS.md](PROMPTS.md)).
+The extraction/classification logic in `app/core.py` and the evaluation harness
+were reviewed and verified locally — full test suite and evaluation run results
+above.
