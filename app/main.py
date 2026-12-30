@@ -131,6 +131,8 @@ def process(i):
             log(i, "semantic indexing failed")
     except Exception as e:
         err = str(e)[:200]
+        if isinstance(e, KeyError):  # a raw KeyError reads as just "'field_name'"
+            err = f"Could not find the {str(e).strip(chr(39))} field in this document"
         try:
             if isinstance(e, httpx.HTTPStatusError) and e.response is not None:
                 g = _guide(e.response.status_code, e.response.text)

@@ -213,7 +213,9 @@ def split_invoices(text):
     """One group of pages per invoice number; pages without a new number stay with the previous one."""
     parts, current = [], None
     for page in text.split("\f\n"):
-        n = regex_extract(page)["invoice_number"]
+        # .get(): a page typed as something other than invoice/receipt comes back
+        # from generic_extract without an invoice_number key
+        n = regex_extract(page).get("invoice_number")
         if not parts or (n and current and n != current): parts.append(page)
         else: parts[-1] += "\n" + page
         current = n or current

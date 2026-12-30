@@ -29,3 +29,6 @@ Thumbs.db
 
 # Logs / temp
 *.log
+
+# local scratch scripts (not part of the project)
+stack_test.ps1
