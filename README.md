@@ -1,7 +1,5 @@
 # Intelligent Document Desk
 
-[![CI](https://github.com/Shaon-12/-Intelligent-Document-desk/actions/workflows/ci.yml/badge.svg)](https://github.com/Shaon-12/-Intelligent-Document-desk/actions/workflows/ci.yml)
-
 Upload invoices, receipts and other business documents, extract their data,
 check it for errors, correct it and search it.
 
