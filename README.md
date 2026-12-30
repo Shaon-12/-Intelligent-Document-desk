@@ -9,8 +9,17 @@ check it for errors, correct it and search it.
 - **Checks:** totals, missing fields, duplicates, PDF-to-PDF and PDF-to-spreadsheet
 - **Search:** keyword and meaning-based
 
-![Dashboard](docs/screenshots/01-dashboard.png)
-![Document view](docs/screenshots/02-document-detail.png)
+## Screenshots
+
+**Dashboard** — the upload queue with live status, and the counts that matter
+at a glance.
+
+![Dashboard showing 13 documents: 12 completed, 1 needs review, 0 failed](docs/screenshots/01-dashboard.png)
+
+**Document view** — the original file beside the extracted fields, editable and
+ready to approve.
+
+![Document view: source PDF next to the extracted invoice fields and line items](docs/screenshots/02-document-detail.png)
 
 ## Quick start with Docker
 
