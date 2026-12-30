@@ -1,7 +1,7 @@
 # Evaluation report
 
 - **Date:** 2026-12-30
-- **Mode:** regex fallback, no AI (deterministic regex extractor, no LLM configured)
+- **Mode:** mimo-v2.6-flash:free
 - **Dataset:** `real` — 25 labeled files (PDF, scanned PNG, XLSX, CSV, multi-page, missing field, math mismatch, duplicates, corrupt)
 - **Ground truth:** `real\labels.json`
 
@@ -11,7 +11,7 @@
 |---|---|
 | Success rate | **96.0%** (24/25) |
 | Failure rate | 4.0% |
-| Average processing time | 0.32s |
+| Average processing time | 11.51s |
 | Field accuracy | **100.0%** (191/191) |
 
 ### Per-field accuracy

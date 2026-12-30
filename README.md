@@ -140,9 +140,17 @@ python evaluate.py real        # writes EVALUATION.md
 ```
 
 Reports success rate, average processing time and per-field accuracy against
-`real/labels.json`. Runs in regex mode without an LLM; with `LLM_BASE_URL` set
-it evaluates the AI path. Latest run: **96% success rate, 100% field accuracy**
-(24/25 — the only "failure" is the intentionally corrupt file).
+`real/labels.json`. Numbers compare with numeric tolerance, dates as actual
+dates (formats vary per document), text case-insensitively.
+
+Latest runs (2026-12-30, 25 files):
+
+| Mode | Success | Field accuracy | Avg time |
+|------|---------|----------------|----------|
+| AI (`mimo-v2.6-flash:free`) | 96.0% (24/25) | **100.0%** (191/191) | 11.5s |
+| Regex fallback (no LLM) | 96.0% (24/25) | **100.0%** (191/191) | 0.3s |
+
+The only "failure" in both modes is the intentionally corrupt file.
 
 ## Tests
 

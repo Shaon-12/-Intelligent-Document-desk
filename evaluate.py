@@ -28,6 +28,19 @@ def synth(d):
 
 d = pathlib.Path(sys.argv[1] if len(sys.argv)>1 else tempfile.mkdtemp())
 if len(sys.argv)<2: synth(d)
+from dateutil.parser import parse as parse_date
+
+def same(f, g, v):
+    if f in ("subtotal", "tax", "total", "discount", "shipping", "amount_due"):
+        return core.num(g) == core.num(v)
+    if f in ("invoice_date", "due_date", "date", "created", "expiry_date"):
+        # documents print dates in many formats; compare the actual date
+        try:
+            return parse_date(str(g)).date() == parse_date(str(v)).date()
+        except (ValueError, TypeError, OverflowError):
+            pass
+    return str(g).strip().lower() == str(v).strip().lower()
+
 labels = json.loads((d/"labels.json").read_text()); ok = 0; times = []; hits = {f:[0,0] for f in core.FIELDS}
 for name, truth in labels.items():
     start = time.time()
@@ -35,9 +48,7 @@ for name, truth in labels.items():
     except Exception: got = {}
     times.append(time.time()-start)
     for f, v in truth.items():
-        g = got.get(f)
-        same = core.num(g)==core.num(v) if f in ("subtotal","tax","total") else str(g).strip().lower()==str(v).strip().lower()
-        hits[f][0] += same; hits[f][1] += 1
+        hits[f][0] += same(f, got.get(f), v); hits[f][1] += 1
 c = sum(a for a,_ in hits.values()); t = sum(b for _,b in hits.values())
 mode = os.getenv("LLM_MODEL") if os.getenv("LLM_BASE_URL") else "regex fallback, no AI"
 report = [f"Mode: {mode}",
@@ -70,5 +81,6 @@ md += ["", "### Notes", "",
        "  fields present in the ground-truth labels (absent fields are not penalized).",
        "- `corrupt.pdf` is intentionally unparseable and counts as a processing failure;",
        "  removing it gives 100% success on the remaining files.",
-       "- Numbers are compared with numeric tolerance; text case-insensitively.", ""]
+       "- Numbers are compared with numeric tolerance, dates as calendar dates",
+       "  (documents print dates in many formats), text case-insensitively.", ""]
 pathlib.Path("EVALUATION.md").write_text("\n".join(md))
