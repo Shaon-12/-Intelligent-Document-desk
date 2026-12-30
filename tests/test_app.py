@@ -328,3 +328,22 @@ def test_document_list_filters():
     assert [x["name"] for x in con] == ["tf_con.csv"]
     legal = c.get("/documents?search=TF-&category=legal").json()
     assert [x["name"] for x in legal] == ["tf_con.csv"]
+
+def test_export_blocks_formulas():
+    run("f.csv", b"Invoice No,=1+1\nSupplier,=HYPERLINK(1)\nTotal,5\n")
+    out = c.get("/export?format=csv").content.decode("utf-8-sig")
+    import csv, io
+    assert not any(v.startswith("=") for row in csv.reader(io.StringIO(out)) for v in row)
+
+def test_zip_bomb_refused(tmp_path, monkeypatch):
+    import zipfile
+    p = tmp_path/"a.docx"
+    with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z: z.writestr("word/document.xml", "0"*5000)
+    monkeypatch.setattr(core, "MAX_UNZIPPED", 1000)
+    with pytest.raises(ValueError): core.extract_text(str(p))
+
+def test_bad_rows_rejected_and_approval_saved():
+    d = run("g.csv", b"Invoice No,AP-1\nTotal,5\n")
+    assert c.put(f"/documents/{d['id']}", json={"line_items": ["abc"]}).status_code == 422
+    r = c.put(f"/documents/{d['id']}?approve=true", json=d["result"]).json()
+    assert r["status"] == "completed" and "approved" in [h["event"] for h in r["history"]]

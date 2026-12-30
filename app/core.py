@@ -136,8 +136,19 @@ def _binary_strings(data):
     found = re.findall(rb"[\x20-\x7e]{4,}", data)
     return " ".join(s.decode("ascii", "ignore") for s in found[:5000])
 
+MAX_UNZIPPED = int(os.getenv("MAX_UNZIPPED_MB", "500")) * 1024 * 1024
+
+def check_unzipped(path):
+    """Refuse archives (including DOCX and XLSX) that expand to a huge size."""
+    if zipfile.is_zipfile(path):
+        with zipfile.ZipFile(path) as z:
+            if sum(i.file_size for i in z.infolist()) > MAX_UNZIPPED:
+                raise ValueError("File is too large when unzipped")
+
 def raw_text(path):
     ext = path.rsplit(".",1)[-1].lower()
+    if ext != "pdf":
+        check_unzipped(path)
     if ext == "pdf":
         out, scans = [], {}
         with fitz.open(path) as doc, ThreadPoolExecutor(os.cpu_count() or 2) as ex:

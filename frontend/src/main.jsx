@@ -206,14 +206,14 @@ function App() {
     if (!doc || !form) return;
     setSaving(true);
     try {
-      const d = await api("/documents/" + doc.id, {
+      const d = await api("/documents/" + doc.id + (kind === "approve" ? "?approve=true" : ""), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
       show(d);
       if (kind === "draft") notify("Draft saved", "success");
-      else if (kind === "approve") notify("Corrections saved. Approval status isn't stored by the backend yet.", "info");
+      else if (kind === "approve") notify("Document approved", "success");
       else notify("Corrections saved", "success");
       api(listUrl()).then(setDocs).catch(() => {});
     } catch (e) { notify(e.message, "error"); }

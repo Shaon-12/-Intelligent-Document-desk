@@ -150,6 +150,8 @@ def process(i):
 def auth(request: Request, x_api_key: str = Header("")):
     k = os.getenv("API_KEY")
     local = request.client and request.client.host in ("127.0.0.1", "::1")
+    if any(h in request.headers for h in ("x-forwarded-for", "forwarded", "x-real-ip")):
+        local = False  # came through a proxy, so it may be another computer
     if not k and not local and os.getenv("ALLOW_NO_AUTH") != "1":
         raise HTTPException(401, "Set API_KEY on the server to use it from another computer")
     if k and not secrets.compare_digest(x_api_key.encode(), k.encode()):
@@ -440,6 +442,8 @@ def export_data(format: str = "json", category: str = "", document_type: str = "
             row[k] = json.dumps(v, ensure_ascii=False) if isinstance(v, (list, dict)) else v
         row["errors"] = "; ".join(errs)
         flat.append(row)
+    if fmt != "json":
+        flat = [{_safe(k): _safe(v) for k, v in row.items()} for row in flat]
     stamp = time.strftime("%Y%m%d-%H%M%S")
     filename = f"document-desk-export-{stamp}"
     if fmt == "json":
@@ -474,6 +478,10 @@ def export_data(format: str = "json", category: str = "", document_type: str = "
         media = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     return Response(content=body, media_type=media,
                     headers={"Content-Disposition": f'attachment; filename="{filename}.{fmt}"'})
+
+def _safe(v):
+    """Stop spreadsheet programs from running document text as a formula."""
+    return "'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r")) else v
 
 def _doc_type_meta(result_json):
     res = json.loads(result_json or "{}") or {}
@@ -537,9 +545,16 @@ def original(i: str):
 def detail(i: str): return get(i)
 
 @app.put("/documents/{i}", dependencies=api)
-def correct(i: str, result: dict = Body(...)):
+def correct(i: str, result: dict = Body(...), approve: bool = False):
+    for key, value in result.items():
+        if key == "line_items" or key == "transactions":
+            if value is not None and not (isinstance(value, list) and all(isinstance(r, dict) for r in value)):
+                raise HTTPException(422, f"{key} must be a list of rows")
     get(i); result.pop("unread_rows", None)  # the person has reviewed the rows
-    log(i,"corrected"); check(i, result); return get(i)
+    log(i,"corrected"); check(i, result)
+    if approve:  # a person accepts the values; remaining warnings stay visible
+        q("UPDATE docs SET status='completed' WHERE id=?", i); log(i, "approved")
+    return get(i)
 
 @app.post("/documents/{i}/retry", dependencies=api)
 def retry(i: str):

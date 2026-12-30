@@ -1,4 +1,4 @@
-"""python evaluate.py [folder with labels.json]. Without a folder, builds a synthetic set."""
+"""python -m scripts.evaluate [folder with labels.json]. Without a folder, builds a synthetic set."""
 import sys, os, json, time, random, tempfile, pathlib
 import fitz, pandas as pd
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -83,4 +83,4 @@ md += ["", "### Notes", "",
        "  removing it gives 100% success on the remaining files.",
        "- Numbers are compared with numeric tolerance, dates as calendar dates",
        "  (documents print dates in many formats), text case-insensitively.", ""]
-pathlib.Path("EVALUATION.md").write_text("\n".join(md))
+pathlib.Path("docs/EVALUATION.md").write_text("\n".join(md))

@@ -1,49 +1,39 @@
-﻿============================= test session starts =============================
-platform win32 -- Python 3.14.10, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\ACER\Music\cgid\.venv\Scripts\python.exe
-cachedir: .pytest_cache
-rootdir: C:\Users\ACER\Music\cgid
-plugins: anyio-4.17.0, huggingface_hub-2.9.0
-collecting ... collected 34 items
-
+Run on 2026-12-30, Linux, EMBED=off
 tests/test_app.py::test_pdf_then_duplicate PASSED                        [  2%]
 tests/test_app.py::test_corrupt_and_retry PASSED                         [  5%]
 tests/test_app.py::test_spreadsheets PASSED                              [  8%]
-tests/test_app.py::test_ocr PASSED                                       [ 11%]
-tests/test_app.py::test_validation PASSED                                [ 14%]
-tests/test_app.py::test_reject_type PASSED                               [ 17%]
-tests/test_app.py::test_ai_extraction_merges_and_flags PASSED            [ 20%]
-tests/test_app.py::test_cross_verification PASSED                        [ 23%]
-tests/test_app.py::test_multi_invoice_pdf PASSED                         [ 26%]
-tests/test_app.py::test_api_correction_and_errors PASSED                 [ 29%]
-tests/test_app.py::test_line_math PASSED                                 [ 32%]
-tests/test_app.py::test_llm_response_parsing PASSED                      [ 35%]
-tests/test_app.py::test_multipage_tiff PASSED                            [ 38%]
-tests/test_app.py::test_settings_never_leak_key PASSED                   [ 41%]
-tests/test_app.py::test_bangla_receipt PASSED                            [ 44%]
-tests/test_app.py::test_bangla_ocr PASSED                                [ 47%]
-tests/test_app.py::test_discount_receipt_duplicate_and_dates PASSED      [ 50%]
-tests/test_app.py::test_cross_check_columns_and_auto PASSED              [ 52%]
-tests/test_app.py::test_taxonomy_and_formats PASSED                      [ 55%]
-tests/test_app.py::test_ai_classifies_type_before_extraction PASSED      [ 58%]
-tests/test_app.py::test_classify_unknown_falls_back PASSED               [ 61%]
-tests/test_app.py::test_bank_statement_detection_and_fields PASSED       [ 64%]
-tests/test_app.py::test_reprocess_existing_document PASSED               [ 67%]
-tests/test_app.py::test_reprocess_keeps_split_count PASSED               [ 70%]
-tests/test_app.py::test_other_month_is_not_a_duplicate PASSED            [ 73%]
-tests/test_app.py::test_detect_whole_words PASSED                        [ 76%]
-tests/test_app.py::test_statement_balance_check PASSED                   [ 79%]
-tests/test_app.py::test_no_key_blocks_other_computers PASSED             [ 82%]
-tests/test_app.py::test_list_pages PASSED                                [ 85%]
-tests/test_app.py::test_webp_upload_and_ocr PASSED                       [ 88%]
-tests/test_app.py::test_export_all_formats PASSED                        [ 91%]
-tests/test_app.py::test_export_filters PASSED                            [ 94%]
-tests/test_app.py::test_due_date_and_amount_due_no_ai PASSED             [ 97%]
-tests/test_app.py::test_document_list_filters PASSED                     [100%]
-
-============================== warnings summary ===============================
-.venv\Lib\site-packages\fitz\__init__.py:17
-  C:\Users\ACER\Music\cgid\.venv\Lib\site-packages\fitz\__init__.py:17: FutureWarning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead.
-    warnings.warn(
-
--- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-======================== 34 passed, 1 warning in 9.31s ========================
+tests/test_app.py::test_ocr PASSED                                       [ 10%]
+tests/test_app.py::test_validation PASSED                                [ 13%]
+tests/test_app.py::test_reject_type PASSED                               [ 16%]
+tests/test_app.py::test_ai_extraction_merges_and_flags PASSED            [ 18%]
+tests/test_app.py::test_cross_verification PASSED                        [ 21%]
+tests/test_app.py::test_multi_invoice_pdf PASSED                         [ 24%]
+tests/test_app.py::test_api_correction_and_errors PASSED                 [ 27%]
+tests/test_app.py::test_line_math PASSED                                 [ 29%]
+tests/test_app.py::test_llm_response_parsing PASSED                      [ 32%]
+tests/test_app.py::test_multipage_tiff PASSED                            [ 35%]
+tests/test_app.py::test_settings_never_leak_key PASSED                   [ 37%]
+tests/test_app.py::test_bangla_receipt PASSED                            [ 40%]
+tests/test_app.py::test_bangla_ocr SKIPPED (no Bengali font installe...) [ 43%]
+tests/test_app.py::test_discount_receipt_duplicate_and_dates PASSED      [ 45%]
+tests/test_app.py::test_cross_check_columns_and_auto PASSED              [ 48%]
+tests/test_app.py::test_taxonomy_and_formats PASSED                      [ 51%]
+tests/test_app.py::test_ai_classifies_type_before_extraction PASSED      [ 54%]
+tests/test_app.py::test_classify_unknown_falls_back PASSED               [ 56%]
+tests/test_app.py::test_bank_statement_detection_and_fields PASSED       [ 59%]
+tests/test_app.py::test_reprocess_existing_document PASSED               [ 62%]
+tests/test_app.py::test_reprocess_keeps_split_count PASSED               [ 64%]
+tests/test_app.py::test_other_month_is_not_a_duplicate PASSED            [ 67%]
+tests/test_app.py::test_detect_whole_words PASSED                        [ 70%]
+tests/test_app.py::test_statement_balance_check PASSED                   [ 72%]
+tests/test_app.py::test_no_key_blocks_other_computers PASSED             [ 75%]
+tests/test_app.py::test_list_pages PASSED                                [ 78%]
+tests/test_app.py::test_webp_upload_and_ocr PASSED                       [ 81%]
+tests/test_app.py::test_export_all_formats PASSED                        [ 83%]
+tests/test_app.py::test_export_filters PASSED                            [ 86%]
+tests/test_app.py::test_due_date_and_amount_due_no_ai PASSED             [ 89%]
+tests/test_app.py::test_document_list_filters PASSED                     [ 91%]
+tests/test_app.py::test_export_blocks_formulas PASSED                    [ 94%]
+tests/test_app.py::test_zip_bomb_refused PASSED                          [ 97%]
+tests/test_app.py::test_bad_rows_rejected_and_approval_saved PASSED      [100%]
+=================== 36 passed, 1 skipped, 1 warning in 3.52s ===================

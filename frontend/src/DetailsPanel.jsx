@@ -435,7 +435,7 @@ export default function DetailsPanel({ doc, form, setForm, dirty, saving, loadin
             <Button variant="outline" className="flex-1 px-2 text-[13px]" disabled={saving || !dirty} onClick={() => onSave("draft")} title={dirty ? "Save your corrections" : "No unsaved changes"}>
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Save draft
             </Button>
-            <Button className="flex-1 px-2 text-[13px]" disabled={saving} onClick={() => onSave("approve")} title="Save corrections and approve (approval status isn't persisted by the backend yet)">
+            <Button className="flex-1 px-2 text-[13px]" disabled={saving} onClick={() => onSave("approve")} title="Save corrections and approve">
               {saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={16} />} Approve
             </Button>
           </div>

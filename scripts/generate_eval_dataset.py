@@ -1,10 +1,10 @@
-"""Generate a realistic invoice evaluation dataset for evaluate.py.
+"""Generate a realistic invoice evaluation dataset for scripts/evaluate.py.
 
 Creates ~26 files across PDF, PNG (scanned look), XLSX and CSV, including
 edge cases: multi-page, missing field, arithmetic mismatch, duplicates and
 a corrupt file. Labels go to labels.json in the output folder.
 
-Usage: python generate_eval_dataset.py [output_dir]   (default: real/)
+Usage: python -m scripts.generate_eval_dataset [output_dir]   (default: real/)
 """
 import json, random, sys, pathlib
 import fitz, pandas as pd
