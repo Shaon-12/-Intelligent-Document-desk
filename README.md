@@ -33,14 +33,16 @@ cp .env.example .env      # set DB_PASSWORD and API_KEY
 docker compose up --build
 ```
 
-Open <http://localhost:8000>. To run without Docker, and to learn the app,
-see the **[User guide](docs/USER_GUIDE.md)**.
+Open <http://localhost:8000>. For setup, including running without Docker, see
+the **[Installation guide](docs/INSTALL_GUIDE.md)**. To learn the app, see the
+**[User guide](docs/USER_GUIDE.md)**.
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [User guide](docs/USER_GUIDE.md) | Setup, daily use, settings, troubleshooting |
+| [Installation guide](docs/INSTALL_GUIDE.md) | Setup, AI connection, updates, troubleshooting |
+| [User guide](docs/USER_GUIDE.md) | How to use the app, screen by screen |
 | [Architecture](docs/ARCHITECTURE.md) | System diagram and database schema |
 | [Evaluation](docs/EVALUATION.md) | Measured accuracy and timing |
 | [Large file test](docs/LOAD_TEST.md) | Timing for large PDFs |
