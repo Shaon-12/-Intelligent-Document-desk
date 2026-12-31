@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-30
 - **Mode:** mimo-v2.6-flash:free
-- **Dataset:** `real` — 25 labeled files (PDF, scanned PNG, XLSX, CSV, multi-page, missing field, math mismatch, duplicates, corrupt)
+- **Dataset:** `real` â€” 25 labeled files (PDF, scanned PNG, XLSX, CSV, multi-page, missing field, math mismatch, duplicates, corrupt)
 - **Ground truth:** `real\labels.json`
 
 ## Results
