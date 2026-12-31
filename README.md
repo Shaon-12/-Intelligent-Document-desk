@@ -21,6 +21,12 @@ ready to approve.
 
 ![Document view: source PDF next to the extracted invoice fields and line items](docs/screenshots/02-document-detail.png)
 
+## Demo video
+
+Watch the application walkthrough:
+
+▶️ **[document-desk-features.mp4](docs/videos/document-desk-features.mp4)**
+
 ## Quick start with Docker
 
 Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows, macOS)
