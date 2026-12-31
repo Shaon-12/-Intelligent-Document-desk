@@ -1,4 +1,4 @@
-import os, json, uuid, sqlite3, secrets, time
+import os, math, json, uuid, sqlite3, secrets, time
 import httpx
 import numpy as np
 from contextlib import asynccontextmanager
@@ -41,16 +41,6 @@ q("CREATE TABLE IF NOT EXISTS vectors(doc_id TEXT,v TEXT)")
 
 q("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)")
 KEYS = ("LLM_BASE_URL","LLM_MODEL","LLM_API_KEY","LLM_VISION")
-TRUSTED_PROVIDERS = (
-    "openai.com",
-    "openrouter.ai",
-    "anthropic.com",
-    "deepseek.com",
-    "tokenharbor.ai",
-    "localhost",
-    "127.0.0.1",
-)
-
 def apply_settings():
     """UI settings override environment variables; API and worker both read them."""
     for r in q("SELECT k,v FROM settings"):
@@ -212,12 +202,19 @@ def upload(files: list[UploadFile]):
         if ext not in ALLOWED:
             out.append({"name":name,"error":"Unsupported type"}); continue
         i = uuid.uuid4().hex; path = f"{DATA}/{i}.{ext}"
+        size = 0
         with open(path,"wb") as h:
             while True:
                 chunk = f.file.read(1024*1024)
                 if not chunk:
                     break
+                size += len(chunk)
+                if size > MAX_MB * 1024 * 1024:
+                    break
                 h.write(chunk)
+        if size > MAX_MB * 1024 * 1024:
+            os.remove(path)
+            out.append({"name":name,"error":f"File is larger than {MAX_MB} MB"}); continue
 
         q("INSERT INTO docs(id,name,path,status) VALUES(?,?,?,'queued')", i, name, path)
         log(i,"uploaded"); enqueue(i)
@@ -337,17 +334,6 @@ def save_settings(body: dict = Body(...)):
     return read_settings()
 
 
-def is_trusted_provider(url):
-    """Only send the stored API key to known, trusted providers."""
-    if not url:
-        return False
-    try:
-        from urllib.parse import urlparse
-        host = urlparse(url).hostname or ""
-    except Exception:
-        host = ""
-    return host in TRUSTED_PROVIDERS or host.endswith(".openai.com") or host.endswith(".anthropic.com")
-
 def _candidate(body):
     """Effective URL/model/key: request body overrides saved settings (empty key reuses the stored key for the same server)."""
     apply_settings()
@@ -355,7 +341,7 @@ def _candidate(body):
     url = str(b.get("base_url") or os.getenv("LLM_BASE_URL","")).strip().rstrip("/")
     model = str(b.get("model") or os.getenv("LLM_MODEL","")).strip()
     key = str(b.get("api_key") or "").strip()
-    if not key and is_trusted_provider(url) and url == os.getenv("LLM_BASE_URL","").strip().rstrip("/"): key = os.getenv("LLM_API_KEY","")
+    if not key and url == os.getenv("LLM_BASE_URL","").strip().rstrip("/"): key = os.getenv("LLM_API_KEY","")
     return url, model, key
 
 
@@ -570,6 +556,11 @@ def detail(i: str): return get(i)
 
 @app.put("/documents/{i}", dependencies=api)
 def correct(i: str, result: dict = Body(...), approve: bool = False):
+    if not isinstance(result.get("document_type"), (str, type(None))):
+        raise HTTPException(422, "document_type must be text")
+    values = [result] + [r for v in result.values() if isinstance(v, list) for r in v if isinstance(r, dict)]
+    if any(isinstance(x, float) and not math.isfinite(x) for d in values for x in d.values()):
+        raise HTTPException(422, "Numbers must be finite")
     for key, value in result.items():
         if key == "line_items" or key == "transactions":
             if value is not None and not (isinstance(value, list) and all(isinstance(r, dict) for r in value)):

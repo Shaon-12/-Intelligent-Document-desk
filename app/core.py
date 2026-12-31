@@ -1,4 +1,4 @@
-import io, os, re, json, csv, time, shutil, unicodedata, base64, zipfile, zlib
+import io, os, re, math, json, csv, time, shutil, unicodedata, base64, zipfile, zlib
 from datetime import datetime
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
@@ -8,27 +8,6 @@ import numpy as np
 from . import doctypes as dt
 
 FIELDS = ["invoice_number","invoice_date","supplier_name","customer_name","subtotal","tax","total","currency"]
-
-TRUSTED_PROVIDERS = (
-    "openai.com",
-    "openrouter.ai",
-    "anthropic.com",
-    "deepseek.com",
-    "tokenharbor.ai",
-    "localhost",
-    "127.0.0.1",
-)
-
-def is_trusted_provider(url):
-    """Only send the stored API key to known, trusted providers."""
-    if not url:
-        return False
-    try:
-        from urllib.parse import urlparse
-        host = urlparse(url).hostname or ""
-    except Exception:
-        host = ""
-    return host in TRUSTED_PROVIDERS or host.endswith(".openai.com") or host.endswith(".anthropic.com")
 
 LOW = "[LOW OCR QUALITY]"
 
@@ -259,8 +238,9 @@ def split_invoices(text):
     return parts
 
 def num(v):
-    try: return float(str(v).replace(",","").strip())
+    try: x = float(str(v).replace(",","").strip())
     except ValueError: return None
+    return x if math.isfinite(x) else None
 
 # kept for compatibility with older callers
 REQUIRED = {"receipt": ["invoice_date","supplier_name","total","currency"], "invoice": FIELDS}
@@ -480,15 +460,6 @@ Return only JSON with keys: document_type (the id) and category.
 </document>""" % "\n".join(
     f"- {k}: {v['label']} — {dt.schema(k)['category']}" for k, v in dt.TYPES.items())
 
-_prompt_override = None
-_active_type = None
-
-def _prompt_for(text, type_id):
-    if _prompt_override:
-        return _prompt_override
-    tid = type_id or _active_type or dt.detect(text or "")
-    return build_prompt(tid)
-
 def chunks(text, size=12000):
     out, cur = [], ""
     for line in text.splitlines(True):
@@ -497,11 +468,11 @@ def chunks(text, size=12000):
         cur += line
     return out + [cur]
 
-def ask_llm(text, images=(), type_id=None):
+def ask_llm(text, images=(), type_id=None, prompt=None):
     """Any OpenAI-compatible API: OpenAI, OpenRouter, Anthropic, Ollama (local) and others."""
-    prompt = _prompt_for(text, type_id)
+    prompt = prompt or build_prompt(type_id or dt.detect(text or ""))
     base_url = os.environ.get("LLM_BASE_URL", "").rstrip("/")
-    api_key = os.getenv("LLM_API_KEY", "local") if is_trusted_provider(base_url) else ""
+    api_key = os.getenv("LLM_API_KEY") or "local"
     for attempt in range(3):
         try:
             r = httpx.post(base_url + "/chat/completions", timeout=180,
@@ -536,15 +507,10 @@ def classify(text, images=()):
     """Use the AI to pick the best document type from the taxonomy; None when unavailable."""
     if not os.getenv("LLM_BASE_URL"):
         return None
-    global _prompt_override
-    prev = _prompt_override
-    _prompt_override = CLASSIFY_PROMPT
     try:
-        r = ask_llm(text, images)
+        r = ask_llm(text, images, prompt=CLASSIFY_PROMPT)
     except Exception:
         return None
-    finally:
-        _prompt_override = prev
     if not isinstance(r, dict):
         return None
     tid = str(r.get("document_type") or "").strip().lower()
@@ -558,14 +524,9 @@ def classify(text, images=()):
 def extract(text, filename=""):
     if not os.getenv("LLM_BASE_URL"):
         return regex_extract(text, filename)
-    global _active_type
     guess = classify(text)
     tid = guess or dt.detect(text or "", filename)
-    _active_type = tid
-    try:
-        parts = [ask_llm(c) for c in chunks(text)]
-    finally:
-        _active_type = None
+    parts = [ask_llm(c, type_id=tid) for c in chunks(text)]
     result = merge(parts, tid)
     if not guess:
         result["type_guessed"] = True

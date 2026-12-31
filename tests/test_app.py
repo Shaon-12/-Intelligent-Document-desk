@@ -7,6 +7,9 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 import fitz, pandas as pd
 from app.main import app
+import io
+from fastapi import UploadFile, HTTPException
+from app import main
 from app import core
 c = TestClient(app)
 TEXT = "Supplier: Acme Ltd\nCustomer: Beta Co\nInvoice No: INV-7\nDate: 2026-12-01\nSubtotal: 100.00\nTax: 15.00\nTotal: 115.00\nCurrency: USD"
@@ -57,7 +60,7 @@ def test_reject_type():
 
 def test_ai_extraction_merges_and_flags(monkeypatch):
     monkeypatch.setenv("LLM_BASE_URL","x")
-    monkeypatch.setattr(core,"ask_llm",lambda t:{"invoice_number":"FAKE-1","total":5,"line_items":[]})
+    monkeypatch.setattr(core,"ask_llm",lambda t,**k:{"invoice_number":"FAKE-1","total":5,"line_items":[]})
     d = core.extract("Invoice\nTotal: 5")
     assert d["total"] == 5 and d["currency"] is None
     assert any("invoice_number" in e for e in core.ungrounded(d,"Total: 5"))
@@ -192,7 +195,7 @@ def test_taxonomy_and_formats(tmp_path):
 def test_ai_classifies_type_before_extraction(monkeypatch):
     monkeypatch.setenv("LLM_BASE_URL","http://x"); monkeypatch.setenv("LLM_MODEL","m")
     monkeypatch.setattr(core, "classify", lambda text, images=(): "sop")
-    monkeypatch.setattr(core, "ask_llm", lambda t: {"sop_number": "SOP-7", "title": "Safety"})
+    monkeypatch.setattr(core, "ask_llm", lambda t, **k: {"sop_number": "SOP-7", "title": "Safety"})
     d = core.extract("SOP No: SOP-7")
     assert d["document_type"] == "sop" and d["category"] == "operations"
     assert d["sop_number"] == "SOP-7"
@@ -200,7 +203,7 @@ def test_ai_classifies_type_before_extraction(monkeypatch):
 def test_classify_unknown_falls_back(monkeypatch):
     monkeypatch.setattr(core, "classify", lambda text, images=(): None)
     monkeypatch.setenv("LLM_BASE_URL","http://x")
-    monkeypatch.setattr(core, "ask_llm", lambda t: {"total": 2})
+    monkeypatch.setattr(core, "ask_llm", lambda t, **k: {"total": 2})
     d = core.extract("Total 2")
     assert d["document_type"] == "other" and d["type_guessed"]
 
@@ -356,3 +359,43 @@ def test_bad_rows_rejected_and_approval_saved():
     assert c.put(f"/documents/{d['id']}", json={"line_items": ["abc"]}).status_code == 422
     r = c.put(f"/documents/{d['id']}?approve=true", json=d["result"]).json()
     assert r["status"] == "completed" and "approved" in [h["event"] for h in r["history"]]
+
+
+def test_classify_does_not_leak_into_extraction(monkeypatch):
+    seen = []
+    def fake(text, images=(), type_id=None, prompt=None):
+        seen.append(prompt)
+        return {"document_type": "invoice"}
+    monkeypatch.setenv("LLM_BASE_URL", "http://x/v1")
+    monkeypatch.setattr(core, "ask_llm", fake)
+    core.extract("Invoice No: 1")
+    assert seen == [core.CLASSIFY_PROMPT, None]
+
+@pytest.mark.parametrize("key,sent", [("k", "Bearer k"), ("", "Bearer local")])
+def test_any_provider_gets_a_valid_header(monkeypatch, key, sent):
+    headers = {}
+    class Reply:
+        def raise_for_status(self): pass
+        def json(self): return {"choices": [{"message": {"content": "{}"}}]}
+    def post(url, **kw):
+        headers.update(kw["headers"]); return Reply()
+    monkeypatch.setenv("LLM_BASE_URL", "http://host.docker.internal:11434/v1")
+    monkeypatch.setenv("LLM_MODEL", "m")
+    monkeypatch.setenv("LLM_API_KEY", key)
+    monkeypatch.setattr(core.httpx, "post", post)
+    core.ask_llm("x", type_id="invoice")
+    assert headers["Authorization"] == sent
+
+def test_upload_size_limit(monkeypatch):
+    monkeypatch.setattr(main, "MAX_MB", 1)
+    out = main.upload([UploadFile(io.BytesIO(b"x" * (2 * 1024 * 1024)), filename="big.csv")])
+    assert "larger than" in out[0]["error"]
+
+@pytest.mark.parametrize("body", [{"document_type": ["x"]}, {"total": float("nan")}])
+def test_bad_correction_is_rejected(body):
+    with pytest.raises(HTTPException) as e:
+        main.correct("missing", body)
+    assert e.value.status_code == 422
+
+def test_nan_is_not_a_number():
+    assert core.num("nan") is None and core.num("inf") is None
