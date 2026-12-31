@@ -60,6 +60,14 @@ def read(img, psm):
     mean = sum(conf)/len(conf) if conf else 0
     return mean, "\n".join(" ".join(w) for w in lines.values()), sum(c for c in conf if c > 60)
 
+def dark_header(g):
+    """Read light text on a dark top banner, which the normal pass misses."""
+    top = g.crop((0, 0, g.width, g.height // 5))
+    if np.asarray(top).mean() > 140:
+        return ""
+    _, text, _ = read(top.point(lambda p: 0 if p > 200 else 255), 11)
+    return text + "\n" if text else ""
+
 def ocr(img):
     ensure_tesseract()
     g = ImageOps.autocontrast(ImageOps.grayscale(img), cutoff=1)
@@ -69,9 +77,12 @@ def ocr(img):
             g = g.rotate(-o["rotate"], expand=True, fillcolor=255)
     except pytesseract.TesseractError:
         pass
+    if g.width < 1000:  # small images lose thin strokes such as the slashes in dates
+        g = g.resize((g.width*2, g.height*2), Image.LANCZOS)
+    header = dark_header(g)
     plain = read(g, 4)  # at original scale; upscaling/deskewing can degrade clean text
     if plain[0] >= 65:
-        return plain[1]
+        return header + plain[1]
     if g.width < 2000:
         g = g.resize((g.width*2, g.height*2), Image.LANCZOS)
     g = deskew(g)
@@ -82,7 +93,7 @@ def ocr(img):
         best = max(best, read(soft, 4), read(clean, 4), read(clean.point(lambda p: 255 if p > 150 else 0), 4), read(g, 3), key=lambda r: r[2])
     if best[0] < 65:  # orientation detection can miss sparse pages
         best = max([best] + [read(g.rotate(a, expand=True, fillcolor=255), 4) for a in (90,270,180)], key=lambda r: r[2])
-    return best[1] if best[0] >= 65 else best[1] + "\n" + LOW
+    return header + (best[1] if best[0] >= 65 else best[1] + "\n" + LOW)
 
 def extract_text(path):
     # Bangla digits become 0-9 so that validation and search treat both alike
@@ -400,6 +411,46 @@ def check_statement(d):
         errors.append(f"{d['unread_rows']} transaction row(s) could not be read")
     return errors
 
+_MONEY = r"(?:[$৳€£][ \t]*)?(\d[\d,]*\.\d{2})"
+
+def fill_layouts(text, out):
+    """Fill fields the "Label: value" rules missed: labels in columns or without a colon."""
+    def first(*patterns):
+        for p in patterns:
+            m = re.search(p, text, re.I | re.M)
+            if m: return m.group(1).strip()
+    date = r"(\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4})\b"
+    found = {
+        "invoice_number": first(r"\binvoice[ \t]*(?:#|no\b\.?)[ \t]*:?[ \t]*([A-Z0-9\-/]*\d[A-Z0-9\-/]*)",
+                                r"^no[.:][ \t]*([A-Z0-9\-/]*\d[A-Z0-9\-/]*)"),
+        "invoice_date": first(r"\binvoice[ \t]*date[ \t]*:?[ \t]*" + date),
+        "due_date": first(r"\bdue[ \t]*date[ \t]*:?[ \t]*" + date),
+        "supplier_name": first(r"^(.{2,60}?\b(?:Inc|Ltd|LLC|Limited|Corp)\b\.?)[ \t]*$"),
+        "subtotal": num(first(r"^sub[ \t-]*total[ \t]*" + _MONEY + r"[ \t]*$")),
+        "tax": num(first(r"^(?:sales[ \t]*)?(?:tax|vat)(?:[ \t]*\(?[\d.]+[ \t]*%\)?)?[ \t]*" + _MONEY + r"[ \t]*$")),
+        "total": num(first(r"^(?:grand[ \t]*)?total[ \t]*" + _MONEY + r"[ \t]*$")),
+    }
+    for key, value in found.items():
+        if out.get(key) in (None, "") and value is not None:
+            out[key] = value
+    # "Bill To: From:" on one row is a heading, not a name
+    if str(out.get("customer_name") or "").lower().rstrip(":") in ("from", "ship to"):
+        out["customer_name"] = None
+    if not out.get("line_items"):
+        rows = []
+        for line in text.splitlines():
+            line = line.strip()
+            m = re.match(r"^(\d{1,4})[ \t]+(.+?)[ \t]+" + _MONEY + r"[ \t]+" + _MONEY + "$", line)
+            if m:
+                qty, desc, price, amount = m.groups()
+            else:
+                m = re.match(r"^(.+?)[ \t]+(\d{1,4})[ \t]+" + _MONEY + r"[ \t]+" + _MONEY + "$", line)
+                if not m: continue
+                desc, qty, price, amount = m.groups()
+            rows.append({"description": desc, "quantity": num(qty), "unit_price": num(price), "amount": num(amount)})
+        out["line_items"] = rows
+    return out
+
 def regex_extract(text, filename=""):
     tid = dt.detect(text, filename)
     if tid not in ("invoice", "receipt"):
@@ -416,7 +467,7 @@ def regex_extract(text, filename=""):
         re.search(r"receipt|cash\s*memo|রশিদ|রসিদ|ক্যাশ\s*মেমো", text, re.I)
         and not re.search(r"invoice|ইনভয়েস|চালান", text, re.I))
     currency = find(r"\b(USD|BDT|EUR|GBP|INR)\b") or ("BDT" if re.search(r"৳|টাকা|\bTk\b", text) else None)
-    return {
+    out = {
       "document_type": "receipt" if receipt else "invoice",
       "category": "financial",
       "invoice_number": find(r"(?:(?:invoice|receipt|memo)[ \t]*(?:no\.?|number|#)|(?:চালান|ইনভয়েস|রশিদ|রসিদ|মেমো)[ \t]*(?:নং|নম্বর))"+sep+r"([A-Z0-9\-/]+)"),
@@ -432,6 +483,7 @@ def regex_extract(text, filename=""):
       "currency": currency, "line_items": [],
       "discount": num(find(r"^(?:discount|ছাড়)"+amount)),
       "shipping": num(find(r"^(?:shipping|delivery(?:[ \t]*charge)?|ডেলিভারি(?:[ \t]*চার্জ)?)"+amount))}
+    return fill_layouts(text, out)
 
 def build_prompt(type_id):
     sch = dt.schema(type_id)

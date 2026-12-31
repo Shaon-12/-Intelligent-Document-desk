@@ -154,7 +154,7 @@ def auth(request: Request, x_api_key: str = Header("")):
     if not k and not local and os.getenv("ALLOW_NO_AUTH") != "1":
         raise HTTPException(401, "Set API_KEY on the server to use it from another computer")
     if k and not secrets.compare_digest(x_api_key.encode(), k.encode()):
-        raise HTTPException(401, "Wrong API key")
+        raise HTTPException(401, "Enter your App access key in Settings → Advanced (this is not the AI API key)")
 
 @asynccontextmanager
 async def lifespan(app):

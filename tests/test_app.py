@@ -399,3 +399,25 @@ def test_bad_correction_is_rejected(body):
 
 def test_nan_is_not_a_number():
     assert core.num("nan") is None and core.num("inf") is None
+
+def test_labels_in_columns_without_colons():
+    text = """INVOICE
+East Repair Inc.
+BILLTO SHIP TO INVOICE # US-001
+John Smith John Smith INVOICE DATE 11/02/2019
+DUE DATE 26/02/2019
+1 Front and rear brake cables 100.00 100.00
+2 New set of pedal arms 15.00 30.00
+3 Labor hrs 5.00 15.00
+Subtotal 145.00
+Sales Tax 6.25% 9.06
+TOTAL $154.06"""
+    r = core.regex_extract(text)
+    assert (r["invoice_number"], r["invoice_date"], r["due_date"]) == ("US-001", "11/02/2019", "26/02/2019")
+    assert (r["supplier_name"], r["subtotal"], r["tax"], r["total"]) == ("East Repair Inc.", 145, 9.06, 154.06)
+    assert [i["amount"] for i in r["line_items"]] == [100, 30, 15]
+
+def test_column_heading_is_not_a_customer_name():
+    r = core.regex_extract("INVOICE\nNO: INV-12345-1\nBill To: From:\nSub Total $ 0.00")
+    assert r["invoice_number"] == "INV-12345-1" and r["subtotal"] == 0
+    assert not r["customer_name"]
