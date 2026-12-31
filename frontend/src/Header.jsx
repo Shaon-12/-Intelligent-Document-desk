@@ -32,7 +32,7 @@ export default function Header({ cfg, onConnectAI, onOpenSettings, onOpenDocs, s
           </IconButton>
         )}
         <Logo />
-        <span className="truncate text-[17px] font-bold tracking-tight text-ink">Care Guide</span>
+        <span className="truncate text-[17px] font-bold tracking-tight text-ink">Intelligent Document Desk</span>
         <span className="mx-1 hidden h-5 w-px bg-line sm:block" aria-hidden="true" />
         <span className="hidden truncate text-[15px] text-slate-600 sm:block">Intelligent Document desk</span>
       </div>

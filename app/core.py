@@ -9,6 +9,27 @@ from . import doctypes as dt
 
 FIELDS = ["invoice_number","invoice_date","supplier_name","customer_name","subtotal","tax","total","currency"]
 
+TRUSTED_PROVIDERS = (
+    "openai.com",
+    "openrouter.ai",
+    "anthropic.com",
+    "deepseek.com",
+    "tokenharbor.ai",
+    "localhost",
+    "127.0.0.1",
+)
+
+def is_trusted_provider(url):
+    """Only send the stored API key to known, trusted providers."""
+    if not url:
+        return False
+    try:
+        from urllib.parse import urlparse
+        host = urlparse(url).hostname or ""
+    except Exception:
+        host = ""
+    return host in TRUSTED_PROVIDERS or host.endswith(".openai.com") or host.endswith(".anthropic.com")
+
 LOW = "[LOW OCR QUALITY]"
 
 def deskew(g):
@@ -479,14 +500,16 @@ def chunks(text, size=12000):
 def ask_llm(text, images=(), type_id=None):
     """Any OpenAI-compatible API: OpenAI, OpenRouter, Anthropic, Ollama (local) and others."""
     prompt = _prompt_for(text, type_id)
+    base_url = os.environ.get("LLM_BASE_URL", "").rstrip("/")
+    api_key = os.getenv("LLM_API_KEY", "local") if is_trusted_provider(base_url) else ""
     for attempt in range(3):
         try:
-            r = httpx.post(os.environ["LLM_BASE_URL"].rstrip("/")+"/chat/completions", timeout=180,
-                headers={"Authorization":"Bearer "+os.getenv("LLM_API_KEY","local")},
-                json={"model":os.environ["LLM_MODEL"],
-                      "messages":[{"role":"user","content": prompt % text if not images else
-                          [{"type":"text","text":prompt % "See the attached page images, which may be handwritten or scanned."}]
-                          + [{"type":"image_url","image_url":{"url":u}} for u in images]}]})
+            r = httpx.post(base_url + "/chat/completions", timeout=180,
+                headers={"Authorization": "Bearer " + api_key},
+                json={"model": os.environ["LLM_MODEL"],
+                      "messages": [{"role": "user", "content": prompt % text if not images else
+                          [{"type": "text", "text": prompt % "See the attached page images, which may be handwritten or scanned."}]
+                          + [{"type": "image_url", "image_url": {"url": u}} for u in images]}]})
             r.raise_for_status()
             s = r.json()["choices"][0]["message"]["content"]
             return json.loads(s[s.index("{"):s.rindex("}")+1])

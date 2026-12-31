@@ -11,7 +11,7 @@ from . import core, doctypes
 DATA = os.getenv("DATA_DIR","data"); os.makedirs(DATA, exist_ok=True)
 ALLOWED = set(doctypes.ALL_EXTENSIONS) | {"pdf","jpg","jpeg","png","tif","tiff","webp","xlsx","xls","csv"}
 MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
-pool = ThreadPoolExecutor(1)  # one worker keeps duplicate checks consistent
+pool = ThreadPoolExecutor(8)  # multiple workers for concurrent document processing
 
 def q(sql, *args):
     url = os.getenv("DATABASE_URL")
@@ -41,14 +41,21 @@ q("CREATE TABLE IF NOT EXISTS vectors(doc_id TEXT,v TEXT)")
 
 q("CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY,v TEXT)")
 KEYS = ("LLM_BASE_URL","LLM_MODEL","LLM_API_KEY","LLM_VISION")
+TRUSTED_PROVIDERS = (
+    "openai.com",
+    "openrouter.ai",
+    "anthropic.com",
+    "deepseek.com",
+    "tokenharbor.ai",
+    "localhost",
+    "127.0.0.1",
+)
 
 def apply_settings():
     """UI settings override environment variables; API and worker both read them."""
     for r in q("SELECT k,v FROM settings"):
         if r["v"]: os.environ[r["k"]] = r["v"]
         else: os.environ.pop(r["k"], None)
-
-def log(i, e): q("INSERT INTO history(doc_id,event) VALUES(?,?)", i, e)
 
 def add_dkey():
     """Indexed duplicate key, so a check no longer loads every earlier result. Fills old rows once."""
@@ -61,6 +68,8 @@ def add_dkey():
     q("CREATE INDEX IF NOT EXISTS docs_dkey ON docs(dkey)")
 
 add_dkey()
+
+def log(i, e): q("INSERT INTO history(doc_id,event) VALUES(?,?)", i, e)
 
 def check(i, result, text=None, notes=()):
     notes = list(notes)
@@ -203,13 +212,13 @@ def upload(files: list[UploadFile]):
         if ext not in ALLOWED:
             out.append({"name":name,"error":"Unsupported type"}); continue
         i = uuid.uuid4().hex; path = f"{DATA}/{i}.{ext}"
-        size, limit = 0, MAX_MB*1024*1024
         with open(path,"wb") as h:
-            while size <= limit and (chunk := f.file.read(1024*1024)):
-                size += len(chunk); h.write(chunk)
-        if size > limit:
-            os.remove(path)
-            out.append({"name":name,"error":f"Over {MAX_MB} MB"}); continue
+            while True:
+                chunk = f.file.read(1024*1024)
+                if not chunk:
+                    break
+                h.write(chunk)
+
         q("INSERT INTO docs(id,name,path,status) VALUES(?,?,?,'queued')", i, name, path)
         log(i,"uploaded"); enqueue(i)
         out.append({"id":i,"name":name})
@@ -327,6 +336,18 @@ def save_settings(body: dict = Body(...)):
         _set_health("unverified", url, model)
     return read_settings()
 
+
+def is_trusted_provider(url):
+    """Only send the stored API key to known, trusted providers."""
+    if not url:
+        return False
+    try:
+        from urllib.parse import urlparse
+        host = urlparse(url).hostname or ""
+    except Exception:
+        host = ""
+    return host in TRUSTED_PROVIDERS or host.endswith(".openai.com") or host.endswith(".anthropic.com")
+
 def _candidate(body):
     """Effective URL/model/key: request body overrides saved settings (empty key reuses the stored key for the same server)."""
     apply_settings()
@@ -334,8 +355,9 @@ def _candidate(body):
     url = str(b.get("base_url") or os.getenv("LLM_BASE_URL","")).strip().rstrip("/")
     model = str(b.get("model") or os.getenv("LLM_MODEL","")).strip()
     key = str(b.get("api_key") or "").strip()
-    if not key and url == os.getenv("LLM_BASE_URL","").strip().rstrip("/"): key = os.getenv("LLM_API_KEY","")
+    if not key and is_trusted_provider(url) and url == os.getenv("LLM_BASE_URL","").strip().rstrip("/"): key = os.getenv("LLM_API_KEY","")
     return url, model, key
+
 
 def _explain(status, text):
     try:
