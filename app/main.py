@@ -5,12 +5,10 @@ from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
 from fastapi import FastAPI, UploadFile, HTTPException, Depends, Header, Body, Request
 from fastapi.responses import FileResponse, Response
-import mimetypes
 from fastapi.staticfiles import StaticFiles
 from . import core, doctypes
 
 DATA = os.getenv("DATA_DIR","data"); os.makedirs(DATA, exist_ok=True)
-mimetypes.add_type("image/webp", ".webp")  # not known to Python 3.12, so previews were sent as text
 ALLOWED = set(doctypes.ALL_EXTENSIONS) | {"pdf","jpg","jpeg","png","tif","tiff","webp","xlsx","xls","csv"}
 MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
 pool = ThreadPoolExecutor(1)  # one worker keeps duplicate checks consistent
@@ -541,7 +539,9 @@ def compare(a: str, b: str):
 def original(i: str):
     r = q("SELECT path FROM docs WHERE id=?", i)
     if not r: raise HTTPException(404, "Not found")
-    return FileResponse(r[0]["path"])
+    path = r[0]["path"]
+    media_type = "image/webp" if path.lower().endswith(".webp") else None
+    return FileResponse(path, media_type=media_type)
 
 @app.get("/documents/{i}", dependencies=api)
 def detail(i: str): return get(i)
