@@ -1,6 +1,6 @@
 # Large file test
 
-Measured 2026-12-31 on 1 CPU. Clean generated invoices, one per page. Covers text
+Measured 2026-12-31 on 1 CPU. Clean invoices, one per page. Covers text
 extraction, invoice splitting and rule-based extraction only (no AI, database or upload).
 
 | Input | Result | Time |

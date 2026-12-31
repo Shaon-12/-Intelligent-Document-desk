@@ -33,6 +33,15 @@ def test_spreadsheets(tmp_path):
     r = core.extract(core.extract_text(str(p)))
     assert (r["invoice_number"], r["total"]) == ("X1", 50)
 
+def test_csv_rows_with_different_column_counts(tmp_path):
+    p = tmp_path/"ragged.csv"
+    p.write_text("Quarterly Sales Report\nitem,qty,price\nwidget,5,9.99\nnote,urgent\ngadget,2,19.99",
+                 encoding="utf-8")
+    t = core.extract_text(str(p))
+    assert "Quarterly Sales Report" in t
+    assert "widget,5,9.99" in t and "gadget,2,19.99" in t
+    assert "note,urgent" in t
+
 def test_ocr(tmp_path):
     im = Image.new("RGB",(900,200),"white")
     ImageDraw.Draw(im).text((30,60),"Invoice No: OCR-42",fill="black",font=ImageFont.load_default(size=48))

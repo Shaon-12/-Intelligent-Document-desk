@@ -167,10 +167,15 @@ def raw_text(path):
             return "\f\n".join(ocr(ImageOps.exif_transpose(f).convert("RGB")) for f in ImageSequence.Iterator(im))
     if ext in ("csv","xlsx","xls","ods"):
         if ext == "csv":
-            sheets = {"csv": pd.read_csv(path, dtype=str, header=None)}
-        else:
-            engine = {"xlsx": "openpyxl", "xls": "xlrd", "ods": "odf"}[ext]
-            sheets = pd.read_excel(path, sheet_name=None, dtype=str, header=None, engine=engine)
+            # Rows can have different column counts (a one-cell title line
+            # above a table); the csv module keeps every cell of every row.
+            with open(path, newline="", encoding="utf-8-sig") as f:
+                rows = list(csv.reader(f))
+            buf = io.StringIO()
+            csv.writer(buf, lineterminator="\n").writerows(rows)
+            return "# csv\n" + buf.getvalue()
+        engine = {"xlsx": "openpyxl", "xls": "xlrd", "ods": "odf"}[ext]
+        sheets = pd.read_excel(path, sheet_name=None, dtype=str, header=None, engine=engine)
         return "\n".join(f"# {n}\n" + d.fillna("").to_csv(index=False, header=False) for n,d in sheets.items())
     if ext == "docx":
         return _xml_text(path, ("word/document.xml", "word/header", "word/footer"))

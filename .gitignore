@@ -4,7 +4,7 @@
 
 # Data (runtime uploads, DB, evaluation dataset)
 data/
-real/
+evalset/
 *.db
 *.sqlite
 *.sqlite3

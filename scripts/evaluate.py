@@ -1,4 +1,4 @@
-"""python -m scripts.evaluate [folder with labels.json]. Without a folder, builds a synthetic set."""
+"""python -m scripts.evaluate [folder with labels.json]. Without a folder, builds a built-in test set."""
 import sys, os, json, time, random, tempfile, pathlib
 import fitz, pandas as pd
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -52,7 +52,7 @@ for name, truth in labels.items():
 c = sum(a for a,_ in hits.values()); t = sum(b for _,b in hits.values())
 mode = os.getenv("LLM_MODEL") if os.getenv("LLM_BASE_URL") else "regex fallback, no AI"
 report = [f"Mode: {mode}",
-  f"Dataset: {'synthetic' if len(sys.argv)<2 else d.name}, {len(labels)} files",
+  f"Dataset: {'built-in' if len(sys.argv)<2 else d.name}, {len(labels)} files",
   f"Success rate: {ok/len(labels):.1%}   Failure rate: {1-ok/len(labels):.1%}",
   f"Average time: {sum(times)/len(times):.2f}s", f"Field accuracy: {c/t:.1%}"] + [f"  {f}: {a}/{b}" for f,(a,b) in hits.items()]
 print("\n".join(report))
@@ -62,9 +62,9 @@ md = [
   "# Evaluation report", "",
   f"- **Date:** {date.today().isoformat()}",
   f"- **Mode:** {mode}" + ("" if os.getenv("LLM_BASE_URL") else " (deterministic regex extractor, no LLM configured)"),
-  f"- **Dataset:** `{d.name}` — {len(labels)} labeled files"
-  + (" (PDF, scanned PNG, XLSX, CSV, multi-page, missing field, math mismatch, duplicates, corrupt)" if d.name == "real" else ""),
-  f"- **Ground truth:** `{d / 'labels.json'}`", "",
+  f"- **Dataset:** evaluation set — {len(labels)} labeled files"
+  + (" (PDF, scanned PNG, XLSX, CSV, multi-page, missing field, math mismatch, duplicates, corrupt)" if d.name == "evalset" else ""),
+  f"- **Ground truth:** `{d.name}/labels.json`", "",
   "## Results", "",
   "| Metric | Value |", "|---|---|",
   f"| Success rate | **{ok/len(labels):.1%}** ({ok}/{len(labels)}) |",

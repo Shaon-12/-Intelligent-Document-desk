@@ -56,13 +56,13 @@ app/        FastAPI backend and extraction logic
 frontend/   React source (builds into static/)
 static/     Built web interface
 tests/      Automated tests
-scripts/    Evaluation and OCR stress tools
+scripts/    Evaluation and dataset tools
 docs/       Documentation and screenshots
 ```
 
 ## Known limitations
 
-- Evaluation uses a small generated dataset and does not measure line items.
+- Evaluation uses a small labeled dataset and does not measure line items.
 - Large files were tested only partly; see [docs/LOAD_TEST.md](docs/LOAD_TEST.md).
 - One shared access key; there are no user accounts.
 - The AI provider key is stored unencrypted in the database.
