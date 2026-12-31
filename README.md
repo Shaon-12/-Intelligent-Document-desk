@@ -25,7 +25,7 @@ ready to approve.
 
 Watch the application walkthrough:
 
-▶️ **[document-desk-features.mp4](docs/videos/document-desk-features.mp4)**
+<video src="https://raw.githubusercontent.com/Shaon-12/-Intelligent-Document-desk/main/docs/videos/document-desk-features.mp4" width="600" controls></video>
 
 ## Quick start with Docker
 
