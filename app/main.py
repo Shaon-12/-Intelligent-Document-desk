@@ -5,10 +5,12 @@ from contextlib import asynccontextmanager
 from concurrent.futures import ThreadPoolExecutor
 from fastapi import FastAPI, UploadFile, HTTPException, Depends, Header, Body, Request
 from fastapi.responses import FileResponse, Response
+import mimetypes
 from fastapi.staticfiles import StaticFiles
 from . import core, doctypes
 
 DATA = os.getenv("DATA_DIR","data"); os.makedirs(DATA, exist_ok=True)
+mimetypes.add_type("image/webp", ".webp")  # not known to Python 3.12, so previews were sent as text
 ALLOWED = set(doctypes.ALL_EXTENSIONS) | {"pdf","jpg","jpeg","png","tif","tiff","webp","xlsx","xls","csv"}
 MAX_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
 pool = ThreadPoolExecutor(1)  # one worker keeps duplicate checks consistent

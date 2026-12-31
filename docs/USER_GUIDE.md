@@ -1,98 +1,125 @@
-# User guide
+# User Guide: How to Use the App
 
-## 1. Run with Docker (easiest)
+This guide shows where to click and what to do. If the app is not installed yet, start with the [Installation and Setup Guide](INSTALL_GUIDE.md).
 
-1. Install Docker Desktop (Windows, macOS) and start it, or Docker Engine with Compose (Linux).
-2. Download the project:
-   ```bash
-   git clone https://github.com/Shaon-12/-Intelligent-Document-desk.git desk
-   cd desk
-   ```
-3. Create the settings file: `cp .env.example .env`
-4. Open `.env` and set `DB_PASSWORD` (letters and digits) and `API_KEY` (your own secret).
-5. Start: `docker compose up --build`
-6. Open <http://localhost:8000>. In **Settings**, enter your `API_KEY` as the **App access key**.
+**Contents:** [Open the app](#1-open-the-app) · [The screen](#2-know-the-screen) · [Upload](#3-upload-documents) · [Check and correct](#4-check-and-correct-a-document) · [Warnings](#5-understand-warnings) · [Compare](#6-compare-two-documents) · [Find](#7-find-a-document) · [Download](#8-download-your-data) · [Problems](#9-if-something-goes-wrong)
 
-Stop with `docker compose down`. Your data is kept. `docker compose down -v` **deletes it**.
+## 1. Open the app
 
-## 2. Run without Docker
+1. Make sure the app is running ([how to start it](INSTALL_GUIDE.md#every-day-use)).
+2. In your web browser, go to <http://localhost:8000>.
+3. Click the **gear icon** (top right), then **Advanced**.
+4. Type your password in **App access key** and click **Save**. Click **Close**.
 
-Needs Python 3.12+. For scans and images also install Tesseract:
+You need to enter the key again after closing the browser tab.
 
-| System | Command |
+## 2. Know the screen
+
+| Where | What you see |
 |---|---|
-| Windows | `winget install UB-Mannheim.TesseractOCR` (select Bengali for Bangla) |
-| Linux | `sudo apt install tesseract-ocr tesseract-ocr-ben` |
-| macOS | `brew install tesseract tesseract-lang` |
+| Top right | AI status (**Basic mode** means no AI), **Connect AI** and the **gear icon** (Settings) |
+| Below the top bar | Four boxes: **Documents**, **Needs review**, **Completed**, **Failed**. Click one to show only those files. Click **Documents** to show all. |
+| Left | **Upload documents**, search, filters and your list of files |
+| Middle | A preview of the original file |
+| Right | **Extracted details**: the information the app read, which you can edit |
 
-Linux or macOS:
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-uvicorn app.main:app
-```
+On a wide screen you can drag the dividers to resize these areas. On a narrow window, use the **Documents**, **Preview** and **Details** tabs, or the documents icon at the top left.
 
-Windows PowerShell:
-```powershell
-py -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-uvicorn app.main:app
-```
+## 3. Upload documents
 
-Node.js 18+ is only needed if you change the interface:
-`npm --prefix frontend ci` then `npm --prefix frontend run build`.
+1. Click **Upload documents** on the left.
+2. Select one or more files and click **Open**.
 
-## 3. Connect AI (optional)
+You can also drag files onto the documents list on the left.
 
-Without AI, built-in rules extract the data (no line items).
+Each new file moves through these statuses:
 
-1. Click **Connect AI** or the settings icon.
-2. Choose a provider, or enter the API address.
-3. Enter your API key and model.
-4. Test and save.
+| Status | What it means | What to do |
+|---|---|---|
+| **Queued** | Waiting its turn | Wait |
+| **Processing** | Being read | Wait |
+| **Completed** | No problems found, or you approved it | Check important values |
+| **Needs review** | A person should check something | Open it and read the warnings |
+| **Failed** | The file could not be read | Open it and click **Retry processing** |
 
-For Ollama on your own PC use `http://localhost:11434/v1`. With Docker Desktop use
-`http://host.docker.internal:11434/v1`.
+## 4. Check and correct a document
 
-## 4. Use the app
+1. **Click the file** in the list on the left.
+2. **Look at the preview** in the middle. For PDFs, use the arrows below it to change pages, and **+** or **−** to zoom. Some file types show the extracted text instead.
+3. **Check Document type** at the top right. Choose another if it is wrong. The boxes below change to suit the type.
+4. **Compare each box** with the original. To correct one, click in it and type. Dates use the form year-month-day, for example 2026-12-31.
+5. **Fix item rows** if the document has a table. Use **Add row** for a missing item, or the **bin icon** to remove a wrong one.
+6. **Save your work** with the buttons at the bottom:
 
-1. **Upload:** drag files into the window. Each one shows its processing status.
-2. **Review:** open a document to see the original beside the extracted details.
-3. **Correct:** edit any wrong value, then **Save draft**. Checks run again.
-4. **Retry:** use **Retry processing** for a failed file, or **Reprocess** to extract again.
-5. **Search:** type in **Search documents**. Turn on **Search by meaning** for related results.
-6. **Export:** download the results as JSON, CSV or Excel.
-
-## 5. Settings in `.env`
-
-| Name | Purpose |
+| Button | When to use it |
 |---|---|
-| `DB_PASSWORD` | Database password (Docker) |
-| `API_KEY` | App access key |
-| `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | AI provider (settings saved in the app override these) |
-| `MAX_UPLOAD_MB` | Upload size limit, default 200 |
-| `MAX_UNZIPPED_MB` | Largest unzipped size of a Word, Excel or ZIP file, default 500 |
+| **Save draft** | You changed something and want the app to check it again. It is greyed out until you make a change. |
+| **Approve** | You have checked everything and accept it. The file becomes **Completed**, even if warnings remain. |
 
-Without `API_KEY` (local run), only the same computer can use the app.
+**Save before opening another file**, or your changes will be lost. An **Unsaved** label reminds you.
 
-## 6. Problems
+**Reprocess** (top right) reads the file again. It can replace your corrections.
 
-| Problem | Fix |
+## 5. Understand warnings
+
+Warnings appear in an amber box above the details.
+
+| Warning | What to do |
 |---|---|
-| `DB_PASSWORD` or `API_KEY` "set it" error | Create `.env` and fill in both |
-| Docker reports a WSL error on Windows | Run `wsl --install --no-distribution` as administrator, then restart |
-| OCR fails | Install Tesseract, or set `TESSERACT_CMD` to its full path |
-| AI uploads fail | Check the address, key and model in Settings |
-| Port 8000 is busy | Without Docker: `uvicorn app.main:app --port 8001` |
+| Subtotal + tax does not equal total | Check the three amounts |
+| Line items do not add up | Look for a missing or misread row |
+| Quantity x unit price does not equal amount | Check that row |
+| Invalid (field name) | Correct the format of that value |
+| Duplicate invoice or document | Check you have not uploaded or paid it already |
+| Scan quality is low | Check all values, or upload a clearer scan |
+| Unknown or guessed document type | Choose the right **Document type** |
+| Balance does not match | Check the bank statement amounts |
+| Transaction rows could not be read | Compare the list with the original |
 
-## 7. For developers
+## 6. Compare two documents
 
-```bash
-python -m pytest
-python -m scripts.generate_eval_dataset          # creates real/
-python -m scripts.evaluate real                  # writes docs/EVALUATION.md
-```
+Use this, for example, to check an invoice against a spreadsheet. Upload both first and wait until they finish.
 
-API reference: <http://localhost:8000/docs>. Send the header `X-API-Key` if a key is set.
+1. Click the first document in the list.
+2. On the right, scroll down to **Cross-check against another document**.
+3. Choose the second file. The result appears near the top of the details.
+
+| Result | Meaning |
+|---|---|
+| Match | The compared details agree |
+| Mismatch | Some details differ. They are listed beside the result. |
+| Not found | The spreadsheet has no row with this document's number |
+| Ambiguous | More than one row has that number |
+| Cannot compare | The first document has no identifying number |
+
+## 7. Find a document
+
+All of these are on the left, above the file list.
+
+- **Search documents:** type a name, number or word. Click the **X** to clear it.
+- **All categories** and **All document types:** choose one to narrow the list.
+- **Search by meaning:** tick this and type what you are looking for to find related files.
+- **Load more:** shown at the bottom of a long list.
+
+## 8. Download your data
+
+**One document:** open it and click **Export** at the bottom right. This saves a JSON file.
+
+**Several documents, or Excel:**
+
+1. Click the **gear icon**.
+2. Click **Export data…**.
+3. Choose **Excel**, **CSV** or **JSON**.
+4. Under **Include**, choose all documents, a category, a type or individual files.
+5. Click **Download**. The file goes to your browser's download folder.
+
+## 9. If something goes wrong
+
+| Problem | What to do |
+|---|---|
+| `Wrong API key` | Enter your [access key](#1-open-the-app) again |
+| A file shows **Failed** | Open it, read the message, then click **Retry processing** |
+| **AI: connection issue** at the top | Click the gear icon and check your AI settings |
+| The page does not open | Check that the app is running |
+
+More help: [Solve problems](INSTALL_GUIDE.md#solve-problems).
