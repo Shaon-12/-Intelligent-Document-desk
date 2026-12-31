@@ -117,7 +117,7 @@ All of these are on the left, above the file list.
 
 | Problem | What to do |
 |---|---|
-| `Wrong API key` | Enter your [access key](#1-open-the-app) again |
+| `Enter your App access key in Settings → Advanced (this is not the AI API key)` | Enter your [access key](#1-open-the-app) again |
 | A file shows **Failed** | Open it, read the message, then click **Retry processing** |
 | **AI: connection issue** at the top | Click the gear icon and check your AI settings |
 | The page does not open | Check that the app is running |

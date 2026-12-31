@@ -345,7 +345,7 @@ Do not rename or move `DocumentDesk`, or the app may not find your data.
 | A message about **WSL** | Open PowerShell as administrator, run `wsl --update`, then restart your computer. |
 | `set it` next to `DB_PASSWORD` or `API_KEY` | Repeat [Step 4](#step-4-set-your-two-passwords). |
 | `permission denied` for Docker on Linux | Restart after [Linux step B](#linux-step-b-start-docker). |
-| `Wrong API key` | [Enter your access key](#1-enter-your-app-access-key) again. Capital letters matter. |
+| `Enter your App access key in Settings → Advanced (this is not the AI API key)` | [Enter your access key](#1-enter-your-app-access-key) again. Capital letters matter. |
 | The web page does not open | Check that the command window is still open and shows no errors. |
 | AI is not working | Check the provider, API key and model, then click **Test & save**. |
 
